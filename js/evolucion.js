@@ -10,6 +10,7 @@ export function createEvolucion(ctx) {
 
   let rows = [];
   let bodies = [];
+  let meals14 = [];
   let urls = {};
   let pending = {};
 
@@ -33,6 +34,7 @@ export function createEvolucion(ctx) {
     try {
       rows = await q(sb.from("progress_checkins").select("*").order("date"));
       await sign(rows.flatMap((r) => Object.values(r.photos || {})));
+      try { const f14 = new Date(Date.now() - 13 * 864e5).toISOString().slice(0, 10); meals14 = await q(sb.from("meals").select("log_date,sugar_g,fructose_g").gte("log_date", f14)); } catch { meals14 = []; }
       bodies = await q(sb.from("body_metrics").select("*").not("weight_kg", "is", null).order("date"));
     } catch (e) { toast("No se pudo cargar: " + e.message, "err", 6000); rows = []; }
 
@@ -56,6 +58,7 @@ export function createEvolucion(ctx) {
         <button id="e-save" class="btn bg-green-600 w-full">Guardar semana</button>
       </div>
       <div id="e-body"></div>
+      <div id="e-sugar"></div>
       <div id="e-compare"></div>
       <div id="e-chart"></div>
       <div id="e-list"></div></section>`;
@@ -64,7 +67,7 @@ export function createEvolucion(ctx) {
     ANG.forEach(([a]) => { $("#e-f-" + a).onchange = (ev) => onPhoto(a, ev); });
     $("#e-save").onclick = save;
     fillForm($("#e-date").value);
-    renderBody(); renderCompare(); renderChart(); renderList();
+    renderBody(); renderSugar(); renderCompare(); renderChart(); renderList();
   }
 
   function fillForm(date) {
@@ -149,6 +152,24 @@ export function createEvolucion(ctx) {
         const col = d == null || d === 0 || dir === 0 ? "text-slate-400" : (d < 0) === (dir < 0) ? "text-green-500" : "text-red-500";
         return `<tr class="border-t border-slate-700 text-center"><td class="text-left py-1">${l}</td><td>${cell(A, k, u)}</td><td>${cell(B, k, u)}</td><td class="${col} font-semibold">${d == null ? "-" : (d > 0 ? "▲ +" : d < 0 ? "▼ " : "") + d}</td></tr>`;
       }).join("")}</tbody></table>`;
+  }
+
+  /* ---------- Azúcar y fructosa (14 días) con sus límites ---------- */
+  function renderSugar() {
+    const box = $("#e-sugar");
+    const agg = {};
+    meals14.forEach((x) => { const d = (agg[x.log_date] ||= { su: 0, fr: 0, has: false }); if (x.sugar_g != null) { d.su += +x.sugar_g; d.has = true; } d.fr += +x.fructose_g || 0; });
+    const days = Object.keys(agg).filter((k) => agg[k].has || agg[k].fr > 0).sort();
+    if (!days.length) { box.innerHTML = ""; return; }
+    const kc = (S.profile && S.profile.goal_kcal) || 2000, ideal = Math.round((kc * 0.05) / 4), max = Math.round((kc * 0.1) / 4), fl = (S.profile && S.profile.goal_fructose_g) || 25;
+    box.innerHTML = `<div class="card"><h3 class="text-sm font-semibold text-center mb-2">Azúcar y fructosa (g por día)</h3><div class="h-52"><canvas id="e-sg"></canvas></div>
+      <p class="text-xs text-slate-400 mt-1">Líneas: azúcar 5 % (${ideal} g) y 10 % (${max} g) de tus ${kc} kcal según la OMS; fructosa ${fl} g (estimación). El azúcar solo cuenta comidas guardadas desde la V27.</p></div>`;
+    const line = (label, v, color) => ({ type: "line", label, data: days.map(() => v), borderColor: color, borderDash: [5, 4], pointRadius: 0, borderWidth: 1 });
+    S.charts.push(new Chart($("#e-sg"), { data: { labels: days.map(fdate), datasets: [
+      { type: "bar", label: "Azúcar total", data: days.map((k) => (agg[k].has ? Math.round(agg[k].su * 10) / 10 : null)), backgroundColor: "#f59e0b" },
+      { type: "bar", label: "Fructosa", data: days.map((k) => Math.round(agg[k].fr * 10) / 10), backgroundColor: "#ef4444" },
+      line("5 % OMS", ideal, "#22c55e"), line("10 % OMS", max, "#dc2626"), line("Fructosa (estim.)", fl, "#7c3aed")] },
+      options: { responsive: true, maintainAspectRatio: false, scales: { x: { grid: { color: "#e2e8f0" } }, y: { grid: { color: "#e2e8f0" } } }, plugins: { legend: { labels: { color: "#475569" } } } } }));
   }
 
   function renderCompare() {

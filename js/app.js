@@ -123,7 +123,14 @@ async function loadLastSets() {
 }
 const PUR_LEVEL = { low: 30, medium: 90, high: 200 };
 function mealPur(m) { return m.purine_mg != null && m.purine_mg !== "" ? +m.purine_mg : PUR_LEVEL[m.purine_level] || 0; }
-const totals = () => S.meals.reduce((a, m) => ({ kcal: a.kcal + +m.kcal, p: a.p + +m.protein_g, c: a.c + +m.carbs_g, f: a.f + +m.fat_g, na: a.na + +m.sodium_mg, pur: a.pur + mealPur(m), fru: a.fru + (+m.fructose_g || 0) }), { kcal: 0, p: 0, c: 0, f: 0, na: 0, pur: 0, fru: 0 });
+const totals = () => S.meals.reduce((a, m) => ({ kcal: a.kcal + +m.kcal, p: a.p + +m.protein_g, c: a.c + +m.carbs_g, f: a.f + +m.fat_g, na: a.na + +m.sodium_mg, pur: a.pur + mealPur(m), fru: a.fru + (+m.fructose_g || 0), su: a.su + (+m.sugar_g || 0) }), { kcal: 0, p: 0, c: 0, f: 0, na: 0, pur: 0, fru: 0, su: 0 });
+// Azucar: OMS 2015 (azucares libres < 10 % de las calorias; ideal < 5 %). 1 g = 4 kcal. Se cuenta azucar total (incluye lactosa y fruta), asi que es una referencia prudente.
+// Fructosa: sin referencia oficial. goal_fructose_g (25 g) es una ESTIMACION, aprox. la mitad del maximo de azucar de la OMS con 2000 kcal; amarillo hasta +40 %.
+const sugarLims = (g) => { const k = g.goal_kcal || 2000; return { ideal: Math.round((k * 0.05) / 4), max: Math.round((k * 0.1) / 4) }; };
+const fruAmber = (g) => Math.round(g.goal_fructose_g * 1.4);
+const sugLevel = (v, g) => { const l = sugarLims(g); return v <= l.ideal ? 2 : v <= l.max ? 1 : 0; };
+const fruLevel = (v, g) => (v <= g.goal_fructose_g ? 2 : v <= fruAmber(g) ? 1 : 0);
+const levelCls = (v) => (v === 0 ? "text-red-400" : v === 1 ? "text-amber-300" : "");
 
 /* ---------- navegacion ---------- */
 const evo = createEvolucion({ sb, S, esc, num, r1, fdate, todayStr, toast, prepImage });
@@ -197,7 +204,8 @@ function tipText(t) {
   if (t.na > g.goal_sodium_mg) tips.push("Sodio por encima de tu tope: agua y menos conservas, aceitunas o embutidos.");
   if (t.pur > g.goal_purine_mg) tips.push("Purinas por encima de tu límite de hoy: sin carne, embutidos ni legumbres el resto del día.");
   else if (S.meals.some((m) => m.purine_level === "high")) tips.push("Hoy hay una comida alta en purinas (cuida el ácido úrico).");
-  if (t.fru > g.goal_fructose_g) tips.push("Fructosa pasada del límite: nada de fruta ni zumo hasta mañana.");
+  if (t.fru > g.goal_fructose_g) tips.push("Fructosa pasada del límite (" + r1(t.fru) + " g): nada de fruta ni zumo hasta mañana.");
+  { const sl = sugarLims(g); if (t.su > sl.max) tips.push("Azúcar por encima del 10 % de tus calorías (" + r1(t.su) + " de " + sl.max + " g): sin dulces ni lácteos azucarados hasta mañana."); else if (t.su > sl.ideal) tips.push("Azúcar entre el 5 % y el 10 % de tus calorías (" + r1(t.su) + " g): cuida el resto del día."); }
   return tips.length ? tips.join(" ") : "Vas por buen camino.";
 }
 function goalsList() {
@@ -215,6 +223,8 @@ function goalsList() {
     ["Proteína", lv(t.p, g.goal_protein * 0.95, 0.7), pc(t.p, g.goal_protein) + " %"],
     ["Sodio", na, has ? pc(t.na, g.goal_sodium_mg) + " %" : "sin datos"],
     ["Purinas", pu, has ? Math.round(t.pur) + " / " + g.goal_purine_mg + " mg" : "sin datos"],
+    ["Azúcar total", has ? sugLevel(t.su, g) : 0, has ? r1(t.su) + " / " + sugarLims(g).ideal + "-" + sugarLims(g).max + " g" : "sin datos"],
+    ["Fructosa", has ? fruLevel(t.fru, g) : 0, has ? r1(t.fru) + " / " + g.goal_fructose_g + " g" : "sin datos"],
     ["Déficit hoy", di ? (di.closed ? defLevel(di.hoy) : 1) : 1, di ? (di.closed ? "" : "en curso · ") + Math.round(di.hoy) + " kcal" : "sin datos"],
     ["Déficit semana", di && di.n ? defLevel(di.avg) : 1, di && di.n ? "media " + Math.round(di.avg) + "/día · ≈ " + r1(di.week / 7700) + " kg" : "sin datos"],
     ["Rutina de noche", nn === 3 ? 2 : nn > 0 ? 1 : 0, nn + "/3"],
@@ -228,7 +238,7 @@ function goalsList() {
 const SEM = [["#fee2e2", "#991b1b", "✗"], ["#fef3c7", "#92400e", "●"], ["#dcfce7", "#166534", "✓"]];
 function goalsHTML() {
   const l = goalsList(), ok = l.filter((x) => x[1] === 2).length;
-  return `<div class="border-t border-slate-700 pt-2"><div class="text-sm mb-2"><b>Metas de hoy: ${ok}/${l.length}</b> <span class="text-xs text-slate-400">verde cumplida · amarillo a medias · rojo falta · calorías: verde 75-100 %, amarillo hasta +10 % o 65-75 %. Déficit: verde 300-900 kcal/día</span></div>
+  return `<div class="border-t border-slate-700 pt-2"><div class="text-sm mb-2"><b>Metas de hoy: ${ok}/${l.length}</b> <span class="text-xs text-slate-400">verde cumplida · amarillo a medias · rojo falta · calorías: verde 75-100 %, amarillo hasta +10 % o 65-75 %. Déficit: verde 300-900 kcal/día. Azúcar: verde hasta el 5 % de tus kcal, amarillo hasta el 10 % (OMS)</span></div>
     <div class="grid grid-cols-2 gap-1 text-xs">${l.map(([n, v, det]) => `<div class="rounded-lg px-2 py-1" style="background:${SEM[v][0]};color:${SEM[v][1]}">${SEM[v][2]} ${n} · ${det}</div>`).join("")}</div></div>`;
 }
 function walkSem(steps) {
@@ -243,7 +253,8 @@ function counterHTML() {
     ${macroRow("Proteína", t.p, g.goal_protein, " g", "#3b82f6")}
     ${macroRow("Carbohidratos", t.c, g.goal_carbs, " g", "#f97316")}
     ${macroRow("Grasas", t.f, g.goal_fat, " g", "#eab308")}
-    <div class="flex flex-wrap justify-between gap-x-3 text-xs text-slate-300"><span class="${t.na > g.goal_sodium_mg ? "text-red-400" : ""}">Sodio ${Math.round(t.na)} / ${g.goal_sodium_mg} mg</span><span class="${t.pur > g.goal_purine_mg ? "text-red-400" : ""}">Purinas ${Math.round(t.pur)} / ${g.goal_purine_mg} mg</span><span class="${t.fru > g.goal_fructose_g ? "text-red-400" : ""}">Fructosa ${r1(t.fru)} / ${g.goal_fructose_g} g</span></div>
+    <div class="flex flex-wrap justify-between gap-x-3 text-xs text-slate-300"><span class="${t.na > g.goal_sodium_mg ? "text-red-400" : ""}">Sodio ${Math.round(t.na)} / ${g.goal_sodium_mg} mg</span><span class="${t.pur > g.goal_purine_mg ? "text-red-400" : ""}">Purinas ${Math.round(t.pur)} / ${g.goal_purine_mg} mg</span><span class="${levelCls(fruLevel(t.fru, g))}">Fructosa ${r1(t.fru)} / ${g.goal_fructose_g} g</span><span class="${levelCls(sugLevel(t.su, g))}">Azúcar ${r1(t.su)} / ${sugarLims(g).ideal}-${sugarLims(g).max} g</span></div>
+    <details class="text-xs text-slate-400"><summary class="cursor-pointer">De dónde salen los límites de azúcar y fructosa</summary><div class="space-y-1 mt-1"><p><b>Azúcar:</b> la OMS (guía de 2015) recomienda que los azúcares libres sean menos del 10 % de las calorías y, idealmente, menos del 5 %. Con tus ${g.goal_kcal} kcal: 5 % = ${sugarLims(g).ideal} g y 10 % = ${sugarLims(g).max} g (1 g de azúcar = 4 kcal). Verde hasta el 5 %, amarillo hasta el 10 %, rojo por encima. La OMS habla de azúcares libres; aquí cuento el azúcar total, que incluye la lactosa de los lácteos y el azúcar de la fruta, así que es una referencia prudente y no un diagnóstico.</p><p><b>Fructosa:</b> no hay un límite oficial. ${g.goal_fructose_g} g al día es una estimación: la mitad del máximo de azúcar de la OMS con 2000 kcal, pensada para cuidar el ácido úrico. Amarillo hasta ${fruAmber(g)} g. Confírmala con tu médico.</p></div></details>
     ${(() => { const di = deficitInfo(); return di ? `<div class="text-xs text-slate-300">Déficit estimado hoy: <b>${Math.round(di.hoy)} kcal</b>${di.closed ? "" : " (en curso)"} · semana: ${di.n ? Math.round(di.avg) + " kcal/día" : "sin datos"}</div>` : ""; })()}
     <button id="m-now" class="btn bg-green-600 w-full">¿Qué me toca comer ahora?</button><div id="now-box"></div>
     ${goalsHTML()}<p class="text-sm italic text-slate-200 border-t border-slate-700 pt-2">${esc(tipText(t))}</p></div>`;
@@ -271,7 +282,7 @@ async function showNow() {
     <button id="now-ate" class="btn bg-orange-600 w-full">Ya lo comí: agregar</button></div>`;
   $("#now-ate").onclick = async () => {
     const m = MENU_MACROS[text];
-    if (m) { await addDirect(["Desayuno", "Comida", "Merienda", "Cena"][slot], text, { kcal: m.kcal, p: m.p, c: m.c, f: m.f, na: m.na, pur: m.pur, pm: m.pm, fr: m.fr }); box.innerHTML = ""; return; }
+    if (m) { await addDirect(["Desayuno", "Comida", "Merienda", "Cena"][slot], text, { kcal: m.kcal, p: m.p, c: m.c, f: m.f, na: m.na, pur: m.pur, pm: m.pm, fr: m.fr, su: m.su }); box.innerHTML = ""; return; }
     await go("comida"); runMeal({ note: text });
   };
 }
@@ -464,11 +475,12 @@ async function viewComida() {
         <div class="space-y-2 mt-3">
           <input id="man-name" class="inp" placeholder="Qué comiste">
           <select id="man-type" class="inp">${["Desayuno", "Comida", "Merienda", "Cena", "Snack"].map((t) => `<option>${t}</option>`).join("")}</select>
-          <div class="grid grid-cols-4 gap-2 text-center text-xs">
+          <div class="grid grid-cols-5 gap-2 text-center text-xs">
             <div><label>kcal</label><input id="man-kcal" inputmode="decimal" class="inp text-center !px-1"></div>
             <div><label>Prot</label><input id="man-p" inputmode="decimal" class="inp text-center !px-1"></div>
             <div><label>Carb</label><input id="man-c" inputmode="decimal" class="inp text-center !px-1"></div>
-            <div><label>Grasa</label><input id="man-f" inputmode="decimal" class="inp text-center !px-1"></div></div>
+            <div><label>Grasa</label><input id="man-f" inputmode="decimal" class="inp text-center !px-1"></div>
+            <div><label>Azúc</label><input id="man-su" inputmode="decimal" class="inp text-center !px-1"></div></div>
           <button id="man-ok" class="btn bg-green-600 w-full">Agregar comida</button></div>
         <div class="space-y-2 mt-4 pt-3 border-t border-slate-700">
           <div class="text-sm font-semibold text-green-300">Etiqueta nutricional</div>
@@ -477,12 +489,13 @@ async function viewComida() {
           <p id="lab-busy" class="text-xs text-amber-300 hidden">Leyendo la etiqueta…</p>
           <input id="lab-name" class="inp" placeholder="Producto">
           <div class="text-xs text-slate-300">Valores por 100 g o 100 ml</div>
-          <div class="grid grid-cols-5 gap-2 text-center text-xs">
+          <div class="grid grid-cols-6 gap-1 text-center text-xs">
             <div><label>kcal</label><input id="lab-kcal" inputmode="decimal" class="inp text-center !px-1"></div>
             <div><label>Prot</label><input id="lab-p" inputmode="decimal" class="inp text-center !px-1"></div>
             <div><label>Carb</label><input id="lab-c" inputmode="decimal" class="inp text-center !px-1"></div>
             <div><label>Grasa</label><input id="lab-f" inputmode="decimal" class="inp text-center !px-1"></div>
-            <div><label>Na mg</label><input id="lab-na" inputmode="decimal" class="inp text-center !px-1"></div></div>
+            <div><label>Na mg</label><input id="lab-na" inputmode="decimal" class="inp text-center !px-1"></div>
+            <div><label>Azúc</label><input id="lab-su" inputmode="decimal" class="inp text-center !px-1"></div></div>
           <p id="lab-warn" class="text-xs text-amber-300 hidden">La etiqueta solo traía valores por porción y no vi el peso de la porción: revisa los números.</p>
           <div class="grid grid-cols-2 gap-2 text-xs">
             <div><label>Cantidad (g o ml)</label><input id="lab-qty" inputmode="decimal" class="inp" placeholder="150"></div>
@@ -519,12 +532,12 @@ for (const id of ["#file-meal", "#file-meal-gal"]) {
 function cleanMeal(d) {
   const n = (v) => (Number.isFinite(Number(v)) ? Number(v) : 0);
   const items = (Array.isArray(d?.items) ? d.items : []).map((i) => ({
-    name: String(i?.name ?? ""), grams: n(i?.grams), kcal: n(i?.kcal), protein_g: n(i?.protein_g), carbs_g: n(i?.carbs_g), fat_g: n(i?.fat_g), sodium_mg: n(i?.sodium_mg), purine_mg: n(i?.purine_mg), fructose_g: n(i?.fructose_g),
+    name: String(i?.name ?? ""), grams: n(i?.grams), kcal: n(i?.kcal), protein_g: n(i?.protein_g), carbs_g: n(i?.carbs_g), fat_g: n(i?.fat_g), sodium_mg: n(i?.sodium_mg), purine_mg: n(i?.purine_mg), fructose_g: n(i?.fructose_g), sugar_g: n(i?.sugar_g),
   }));
   const ok = (v, list, def) => (list.includes(v) ? v : def);
   return {
     name: String(d?.name ?? "Comida"), meal_type: ok(d?.meal_type, ["Desayuno", "Comida", "Merienda", "Cena", "Snack"], "Comida"),
-    items, kcal: n(d?.kcal), protein_g: n(d?.protein_g), carbs_g: n(d?.carbs_g), fat_g: n(d?.fat_g), sodium_mg: n(d?.sodium_mg), purine_mg: n(d?.purine_mg) || items.reduce((s, i) => s + i.purine_mg, 0), fructose_g: n(d?.fructose_g) || items.reduce((s, i) => s + i.fructose_g, 0),
+    items, kcal: n(d?.kcal), protein_g: n(d?.protein_g), carbs_g: n(d?.carbs_g), fat_g: n(d?.fat_g), sodium_mg: n(d?.sodium_mg), purine_mg: n(d?.purine_mg) || items.reduce((s, i) => s + i.purine_mg, 0), fructose_g: n(d?.fructose_g) || items.reduce((s, i) => s + i.fructose_g, 0), sugar_g: n(d?.sugar_g) || items.reduce((s, i) => s + i.sugar_g, 0),
     purine_level: ok(d?.purine_level, ["low", "medium", "high"], null), confidence: ok(d?.confidence, ["low", "medium", "high"], "low"), notes: String(d?.notes ?? ""),
   };
 }
@@ -534,7 +547,7 @@ async function runMeal({ img = null, note = "" }) {
     let raw;
     try { raw = await analyze("meal", { b64: img?.b64, mime: img?.mime, note }); } catch (e1) { toast("La IA está ocupada, reintento…", "ok", 3000); await new Promise((r) => setTimeout(r, 2500)); raw = await analyze("meal", { b64: img?.b64, mime: img?.mime, note }); }
     const d = cleanMeal(raw);
-    S.draft = { ...d, img, source: img ? "photo" : "text", mult: 1, base: { kcal: d.kcal, p: d.protein_g, c: d.carbs_g, f: d.fat_g, na: d.sodium_mg, pur: d.purine_mg, fru: d.fructose_g } };
+    S.draft = { ...d, img, source: img ? "photo" : "text", mult: 1, base: { kcal: d.kcal, p: d.protein_g, c: d.carbs_g, f: d.fat_g, na: d.sodium_mg, pur: d.purine_mg, fru: d.fructose_g, su: d.sugar_g } };
     renderDraft();
   } catch (e) { toast("Análisis falló: " + e.message, "err", 6000); }
   $("#m-busy")?.classList.add("hidden");
@@ -543,22 +556,23 @@ function purPanel() {
   const d = S.draft, box = $("#pur-panel"); if (!d || !box) return;
   const g = S.profile, t = totals(), m = d.mult || 1;
   const rows = [
-    ["Purinas", "mg", t.pur, (+d.purine_mg || PUR_LEVEL[d.purine_level] || 0) * m, g.goal_purine_mg, "purine_mg"],
-    ["Fructosa", "g", t.fru, (+d.fructose_g || 0) * m, g.goal_fructose_g, "fructose_g"],
-    ["Sodio", "mg", t.na, (+d.sodium_mg || 0) * m, g.goal_sodium_mg, "sodium_mg"],
+    ["Purinas", "mg", t.pur, (+d.purine_mg || PUR_LEVEL[d.purine_level] || 0) * m, g.goal_purine_mg, "purine_mg", g.goal_purine_mg * 1.15, g.goal_purine_mg],
+    ["Azúcar total", "g", t.su, (+d.sugar_g || 0) * m, sugarLims(g).ideal, "sugar_g", sugarLims(g).max, sugarLims(g).max],
+    ["Fructosa", "g", t.fru, (+d.fructose_g || 0) * m, g.goal_fructose_g, "fructose_g", fruAmber(g), fruAmber(g)],
+    ["Sodio", "mg", t.na, (+d.sodium_mg || 0) * m, g.goal_sodium_mg, "sodium_mg", g.goal_sodium_mg * 1.15, g.goal_sodium_mg],
   ];
   let over = false; const fix = [];
-  const html = rows.map(([lab, u, hoy, esta, lim, key]) => {
-    const tot = hoy + esta, pct = lim > 0 ? Math.round((tot / lim) * 100) : 0, left = lim - tot, v = tot <= lim ? 2 : tot <= lim * 1.15 ? 1 : 0;
-    if (tot > lim) {
-      over = true; let need = tot - lim;
+  const html = rows.map(([lab, u, hoy, esta, lim, key, amb, fixAt]) => {
+    const tot = hoy + esta, pct = lim > 0 ? Math.round((tot / lim) * 100) : 0, left = lim - tot, v = tot <= lim ? 2 : tot <= amb ? 1 : 0;
+    if (tot > fixAt) {
+      over = true; let need = tot - fixAt;
       const its = [...(d.items || [])].map((i) => ({ n: i.name, x: (+i[key] || 0) * m })).filter((i) => i.x > 0).sort((a, b) => b.x - a.x);
       const pick = []; for (const i of its) { if (need <= 0) break; pick.push(i); need -= i.x; }
       fix.push(pick.length ? lab + ": quita " + pick.map((i) => i.n + " (−" + Math.round(i.x) + " " + u + ")").join(" y ") : lab + ": reduce la porción");
     }
-    return `<div class="rounded-lg px-2 py-1" style="background:${SEM[v][0]};color:${SEM[v][1]}"><div class="flex justify-between"><b>${SEM[v][2]} ${lab}</b><span>${Math.round(esta * 10) / 10} ${u} esta comida</span></div><div class="text-xs">Hoy ${Math.round(hoy)} → ${Math.round(tot)} de ${lim} ${u} (${pct} %) · ${left >= 0 ? "te quedan " + Math.round(left) : "te pasas " + Math.round(-left)} ${u}</div></div>`;
+    return `<div class="rounded-lg px-2 py-1" style="background:${SEM[v][0]};color:${SEM[v][1]}"><div class="flex justify-between"><b>${SEM[v][2]} ${lab}</b><span>${Math.round(esta * 10) / 10} ${u} esta comida</span></div><div class="text-xs">Hoy ${Math.round(hoy)} → ${Math.round(tot)} de ${lim} ${u}${amb > lim * 1.2 ? " (máx " + Math.round(amb) + ")" : ""} (${pct} %) · ${left >= 0 ? "te quedan " + Math.round(left) : "te pasas " + Math.round(-left)} ${u}</div></div>`;
   }).join("");
-  box.innerHTML = `<div class="text-xs font-bold uppercase text-orange-300">Antes de comer: purinas, ácido úrico y sodio</div><div class="space-y-1 text-sm">${html}</div>${over ? `<div class="rounded-lg bg-red-900/60 p-2 text-xs"><b>Para quedar dentro del límite:</b><br>${fix.map(esc).join("<br>")}</div>` : `<div class="rounded-lg bg-green-900/50 p-2 text-xs">Dentro de tus límites de hoy: puedes comerlo.</div>`}`;
+  box.innerHTML = `<div class="text-xs font-bold uppercase text-orange-300">Antes de comer: purinas, azúcar, fructosa y sodio</div><div class="space-y-1 text-sm">${html}</div>${over ? `<div class="rounded-lg bg-red-900/60 p-2 text-xs"><b>Para quedar dentro del límite:</b><br>${fix.map(esc).join("<br>")}</div>` : `<div class="rounded-lg bg-green-900/50 p-2 text-xs">Dentro de tus límites de hoy: puedes comerlo.</div>`}`;
 }
 function renderDraft() {
   const box = $("#draft"); if (!box) return;
@@ -571,7 +585,7 @@ function renderDraft() {
     ${d.img ? `<img src="${URL.createObjectURL(d.img.blob)}" class="rounded-xl max-h-48 w-full object-cover">` : ""}
     <div id="pur-panel" class="space-y-2"></div>
     <input id="d-name" class="inp" value="${esc(d.name)}">
-    <ul class="text-xs text-slate-300 space-y-1">${(d.items || []).map((i) => `<li>${esc(i.name)} · ${Math.round(i.grams)} g · ${Math.round(i.kcal)} kcal · ${r1(i.protein_g)} P · ${Math.round(i.purine_mg || 0)} mg pur · ${r1(i.fructose_g || 0)} g fruc</li>`).join("")}</ul>
+    <ul class="text-xs text-slate-300 space-y-1">${(d.items || []).map((i) => `<li>${esc(i.name)} · ${Math.round(i.grams)} g · ${Math.round(i.kcal)} kcal · ${r1(i.protein_g)} P · ${Math.round(i.purine_mg || 0)} mg pur · ${r1(i.fructose_g || 0)} g fruc · ${r1(i.sugar_g || 0)} g azúc</li>`).join("")}</ul>
     ${d.notes ? `<p class="text-xs text-slate-400">${esc(d.notes)}</p>` : ""}
     <div class="grid grid-cols-2 gap-2">
       <select id="d-type" class="inp">${types.map((t) => `<option ${t === d.meal_type ? "selected" : ""}>${t}</option>`).join("")}</select>
@@ -599,11 +613,11 @@ async function saveMeal() {
       if (error) { toast("Foto no subida: " + error.message, "err"); photo_path = null; }
     }
     const m = d.mult || 1;
-    const items = (d.items || []).map((i) => ({ ...i, grams: r1(i.grams * m), kcal: Math.round(i.kcal * m), protein_g: r1(i.protein_g * m), carbs_g: r1(i.carbs_g * m), fat_g: r1(i.fat_g * m), sodium_mg: Math.round((i.sodium_mg || 0) * m), purine_mg: Math.round((i.purine_mg || 0) * m), fructose_g: r1((i.fructose_g || 0) * m) }));
+    const items = (d.items || []).map((i) => ({ ...i, grams: r1(i.grams * m), kcal: Math.round(i.kcal * m), protein_g: r1(i.protein_g * m), carbs_g: r1(i.carbs_g * m), fat_g: r1(i.fat_g * m), sodium_mg: Math.round((i.sodium_mg || 0) * m), purine_mg: Math.round((i.purine_mg || 0) * m), fructose_g: r1((i.fructose_g || 0) * m), sugar_g: r1((i.sugar_g || 0) * m) }));
     await q(sb.from("meals").insert({
       user_id: S.user.id, log_date: S.date, meal_type: $("#d-type").value, name: $("#d-name").value.trim() || "Comida",
       items, kcal: num($("#d-kcal").value) || 0, protein_g: num($("#d-p").value) || 0, carbs_g: num($("#d-c").value) || 0,
-      fat_g: num($("#d-f").value) || 0, sodium_mg: num($("#d-na").value) || 0, purine_level: d.purine_level || null, purine_mg: Math.round((+d.purine_mg || 0) * m * 10) / 10, fructose_g: Math.round((+d.fructose_g || 0) * m * 10) / 10,
+      fat_g: num($("#d-f").value) || 0, sodium_mg: num($("#d-na").value) || 0, purine_level: d.purine_level || null, purine_mg: Math.round((+d.purine_mg || 0) * m * 10) / 10, fructose_g: Math.round((+d.fructose_g || 0) * m * 10) / 10, sugar_g: Math.round((+d.sugar_g || 0) * m * 10) / 10,
       photo_path, source: d.source, confidence: d.confidence,
     }));
     S.draft = null; $("#m-text").value = "";
@@ -656,7 +670,7 @@ function renderMenu() {
   $$("[data-a]", box).forEach((b) => (b.onclick = async () => {
     const t = items[+b.dataset.a], m = MENU_MACROS[t];
     b.disabled = true;
-    await addDirect(["Desayuno", "Comida", "Merienda", "Cena"][+b.dataset.a], t, { kcal: m.kcal, p: m.p, c: m.c, f: m.f, na: m.na, pur: m.pur, pm: m.pm, fr: m.fr });
+    await addDirect(["Desayuno", "Comida", "Merienda", "Cena"][+b.dataset.a], t, { kcal: m.kcal, p: m.p, c: m.c, f: m.f, na: m.na, pur: m.pur, pm: m.pm, fr: m.fr, su: m.su });
     b.disabled = false;
   }));
 }
@@ -675,7 +689,7 @@ async function addDirect(type, name, m) {
     await q(sb.from("meals").insert({
       user_id: S.user.id, log_date: S.date, meal_type: type, name: String(name).slice(0, 160), items: [],
       kcal: m.kcal || 0, protein_g: m.p || 0, carbs_g: m.c || 0, fat_g: m.f || 0, sodium_mg: m.na || 0,
-      purine_level: m.pur || null, purine_mg: m.pm ?? null, fructose_g: m.fr ?? null, source: "manual",
+      purine_level: m.pur || null, purine_mg: m.pm ?? null, fructose_g: m.fr ?? null, sugar_g: m.su ?? null, source: "manual",
     }));
     S.meals = await q(sb.from("meals").select("*").eq("log_date", S.date).order("created_at"));
     await autoProtein();
@@ -686,16 +700,16 @@ async function addDirect(type, name, m) {
 /* ---------- Etiqueta nutricional: foto + cantidad ---------- */
 let labServ = 0;
 function labTotals() {
-  const per = { kcal: num($("#lab-kcal").value) || 0, p: num($("#lab-p").value) || 0, c: num($("#lab-c").value) || 0, f: num($("#lab-f").value) || 0, na: num($("#lab-na").value) || 0 };
+  const per = { kcal: num($("#lab-kcal").value) || 0, p: num($("#lab-p").value) || 0, c: num($("#lab-c").value) || 0, f: num($("#lab-f").value) || 0, na: num($("#lab-na").value) || 0, su: num($("#lab-su").value) || 0 };
   const qty = num($("#lab-qty").value) || 0, k = qty / 100;
-  return { qty, kcal: per.kcal * k, p: per.p * k, c: per.c * k, f: per.f * k, na: per.na * k };
+  return { qty, kcal: per.kcal * k, p: per.p * k, c: per.c * k, f: per.f * k, na: per.na * k, su: per.su * k };
 }
 function labShow() {
   const t = labTotals();
-  $("#lab-total").textContent = t.qty > 0 ? `Total ${Math.round(t.qty)} g: ${Math.round(t.kcal)} kcal · ${r1(t.p)} P · ${r1(t.c)} C · ${r1(t.f)} G · ${Math.round(t.na)} mg sodio` : "Total: escribe la cantidad";
+  $("#lab-total").textContent = t.qty > 0 ? `Total ${Math.round(t.qty)} g: ${Math.round(t.kcal)} kcal · ${r1(t.p)} P · ${r1(t.c)} C · ${r1(t.f)} G · ${Math.round(t.na)} mg sodio · ${r1(t.su)} g azúcar` : "Total: escribe la cantidad";
 }
 function bindLabel() {
-  ["#lab-kcal", "#lab-p", "#lab-c", "#lab-f", "#lab-na", "#lab-qty"].forEach((id) => $(id).addEventListener("input", labShow));
+  ["#lab-kcal", "#lab-p", "#lab-c", "#lab-f", "#lab-na", "#lab-su", "#lab-qty"].forEach((id) => $(id).addEventListener("input", labShow));
   $("#lab-por").addEventListener("input", () => { const n = num($("#lab-por").value); if (n != null && labServ > 0) { $("#lab-qty").value = r1(n * labServ); labShow(); } });
   $("#lab-file").addEventListener("change", async (e) => {
     const f = e.target.files[0]; e.target.value = "";
@@ -706,7 +720,7 @@ function bindLabel() {
       const d = await analyze("label", { b64: img.b64, mime: img.mime });
       const p = d.per100 || {};
       $("#lab-name").value = d.product_name || $("#lab-name").value;
-      $("#lab-kcal").value = p.kcal ?? ""; $("#lab-p").value = p.p ?? ""; $("#lab-c").value = p.c ?? ""; $("#lab-f").value = p.f ?? ""; $("#lab-na").value = p.na ?? "";
+      $("#lab-kcal").value = p.kcal ?? ""; $("#lab-p").value = p.p ?? ""; $("#lab-c").value = p.c ?? ""; $("#lab-f").value = p.f ?? ""; $("#lab-na").value = p.na ?? ""; $("#lab-su").value = p.su ?? "";
       labServ = Number(d.serving_g) > 0 ? Number(d.serving_g) : 0;
       $("#lab-serv-txt").textContent = labServ ? `(1 = ${labServ} g)` : "";
       $("#lab-warn").classList.toggle("hidden", !d.unreliable);
@@ -720,7 +734,7 @@ function bindLabel() {
     if (!(t.qty > 0)) { toast("Escribe la cantidad que comiste."); return; }
     if (!(t.kcal > 0)) { toast("Faltan las calorías por 100 g."); return; }
     const name = ($("#lab-name").value.trim() || "Producto") + ` (${Math.round(t.qty)} g)`;
-    await addDirect($("#lab-type").value, name, { kcal: Math.round(t.kcal), p: r1(t.p), c: r1(t.c), f: r1(t.f), na: Math.round(t.na), pur: null });
+    await addDirect($("#lab-type").value, name, { kcal: Math.round(t.kcal), p: r1(t.p), c: r1(t.c), f: r1(t.f), na: Math.round(t.na), su: r1(t.su), pur: null });
     ["#lab-qty", "#lab-por"].forEach((id) => { $(id).value = ""; }); labShow();
   };
 }
@@ -728,8 +742,8 @@ async function addManual() {
   const name = $("#man-name").value.trim();
   const kcal = num($("#man-kcal").value);
   if (!name || kcal == null) { toast("Escribe el nombre y las calorías."); return; }
-  await addDirect($("#man-type").value, name, { kcal, p: num($("#man-p").value) || 0, c: num($("#man-c").value) || 0, f: num($("#man-f").value) || 0, na: 0, pur: null });
-  ["#man-name", "#man-kcal", "#man-p", "#man-c", "#man-f"].forEach((id) => { $(id).value = ""; });
+  await addDirect($("#man-type").value, name, { kcal, p: num($("#man-p").value) || 0, c: num($("#man-c").value) || 0, f: num($("#man-f").value) || 0, su: num($("#man-su").value), na: 0, pur: null });
+  ["#man-name", "#man-kcal", "#man-p", "#man-c", "#man-f", "#man-su"].forEach((id) => { $(id).value = ""; });
 }
 
 /* ---------- vista FUERZA ---------- */

@@ -168,7 +168,8 @@ export const MENU_MACROS = {
     "na": 1078,
     "pur": "low",
     "pm": 29,
-    "fr": 0
+    "fr": 0,
+    "su": 7.6
   },
   "2 yogures Milsani con fruta 0 % + 200 g de skyr natural": {
     "kcal": 248,
@@ -178,7 +179,8 @@ export const MENU_MACROS = {
     "na": 240,
     "pur": "low",
     "pm": 20,
-    "fr": 2
+    "fr": 2,
+    "su": 19.8
   },
   "150 g de arroz basmati + 3 huevos revueltos + 150 g de setas + 200 g de brócoli + 1 loncha de edam": {
     "kcal": 651,
@@ -188,7 +190,8 @@ export const MENU_MACROS = {
     "na": 493,
     "pur": "medium",
     "pm": 60,
-    "fr": 0
+    "fr": 0,
+    "su": 7.3
   },
   "Media pinsa de Aldi con tomate, 30 g de provolone y 100 g de shiitake + 1 huevo duro": {
     "kcal": 543,
@@ -198,7 +201,8 @@ export const MENU_MACROS = {
     "na": 728,
     "pur": "low",
     "pm": 41,
-    "fr": 1
+    "fr": 1,
+    "su": 10.9
   },
   "2 porciones de tortilla de patatas de mamá + 200 g de brócoli + 1 yogur Milsani con fruta": {
     "kcal": 804,
@@ -208,7 +212,8 @@ export const MENU_MACROS = {
     "na": 702,
     "pur": "low",
     "pm": 12,
-    "fr": 1.5
+    "fr": 1.5,
+    "su": 11.9
   },
   "150 g de arroz basmati + 3 huevos + 150 g de setas + 200 g de judías verdes + 1 loncha de edam": {
     "kcal": 651,
@@ -218,7 +223,8 @@ export const MENU_MACROS = {
     "na": 421,
     "pur": "medium",
     "pm": 60,
-    "fr": 0
+    "fr": 0,
+    "su": 7.8
   },
   "150 g de arroz basmati + 2 huevos + 1 lata de atún al natural + mayonesa casera + 200 g de judías verdes": {
     "kcal": 581,
@@ -228,7 +234,8 @@ export const MENU_MACROS = {
     "na": 323,
     "pur": "medium",
     "pm": 90,
-    "fr": 0
+    "fr": 0,
+    "su": 5.1
   },
   "80 g de burrata con tomate + 2 huevos duros + 200 g de brócoli + 1 tostada integral": {
     "kcal": 588,
@@ -238,7 +245,8 @@ export const MENU_MACROS = {
     "na": 630,
     "pur": "low",
     "pm": 14,
-    "fr": 1
+    "fr": 1,
+    "su": 8.7
   },
   "Media pinsa de Aldi con tomate, 2 huevos y 100 g de shiitake + 200 g de judías verdes": {
     "kcal": 585,
@@ -248,7 +256,8 @@ export const MENU_MACROS = {
     "na": 545,
     "pur": "low",
     "pm": 41,
-    "fr": 1
+    "fr": 1,
+    "su": 15
   },
   "1 hamburguesa bio de Aldi + 150 g de arroz basmati + 200 g de judías verdes + 2 huevos duros": {
     "kcal": 711,
@@ -258,7 +267,8 @@ export const MENU_MACROS = {
     "na": 263,
     "pur": "high",
     "pm": 159,
-    "fr": 0
+    "fr": 0,
+    "su": 5
   },
   "Tortilla de 3 huevos con 150 g de setas + 150 g de arroz basmati + 200 g de brócoli + 1 loncha de edam": {
     "kcal": 651,
@@ -268,7 +278,8 @@ export const MENU_MACROS = {
     "na": 493,
     "pur": "medium",
     "pm": 60,
-    "fr": 0
+    "fr": 0,
+    "su": 7.3
   },
   "120 g de ternera magra + 150 g de arroz basmati + 200 g de brócoli + 2 huevos duros": {
     "kcal": 621,
@@ -278,7 +289,8 @@ export const MENU_MACROS = {
     "na": 305,
     "pur": "high",
     "pm": 159,
-    "fr": 0
+    "fr": 0,
+    "su": 4.5
   },
   "Cena ligera: tortilla de 1 huevo y 3 claras + 200 g de brócoli + 1 tostada integral": {
     "kcal": 281,
@@ -288,7 +300,8 @@ export const MENU_MACROS = {
     "na": 421,
     "pur": "low",
     "pm": 11,
-    "fr": 0
+    "fr": 0,
+    "su": 4.7
   },
   "Cena ligera: 200 g de skyr natural + 200 g de judías verdes + 1 tostada integral": {
     "kcal": 272,
@@ -298,7 +311,8 @@ export const MENU_MACROS = {
     "na": 214,
     "pur": "low",
     "pm": 10,
-    "fr": 0
+    "fr": 0,
+    "su": 11.2
   },
   "Cena ligera: 2 huevos duros + 200 g de judías verdes + 1 yogur Milsani con fruta": {
     "kcal": 290,
@@ -308,7 +322,8 @@ export const MENU_MACROS = {
     "na": 220,
     "pur": "low",
     "pm": 12,
-    "fr": 1
+    "fr": 1,
+    "su": 11.2
   },
   "Cena ligera: 4 claras revueltas + 150 g de setas + 200 g de brócoli + 1 tostada integral": {
     "kcal": 253,
@@ -318,6 +333,7 @@ export const MENU_MACROS = {
     "na": 414,
     "pur": "low",
     "pm": 52,
-    "fr": 0
+    "fr": 0,
+    "su": 6.8
   }
 };
