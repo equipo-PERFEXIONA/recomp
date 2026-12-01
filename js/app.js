@@ -42,7 +42,7 @@ if ("serviceWorker" in navigator) navigator.serviceWorker.register("sw.js", { up
 const q = async (p) => { const { data, error } = await p; if (error) throw error; return data; };
 
 /* ---------- estado ---------- */
-const GOAL_DEFAULT = { goal_kcal: 2000, goal_protein: 180, goal_carbs: 150, goal_fat: 100, goal_steps: 7000, goal_water_l: 3.5, goal_sodium_mg: 2000, goal_purine_mg: 150, goal_fructose_g: 25, height_cm: 185 };
+const GOAL_DEFAULT = { goal_kcal: 2000, goal_protein: 180, goal_carbs: 150, goal_fat: 100, goal_steps: 7000, goal_water_l: 3.5, goal_sodium_mg: 2000, goal_purine_mg: 400, goal_fructose_g: 25, height_cm: 185 };
 const S = {
   user: null, profile: { ...GOAL_DEFAULT }, date: todayStr(), tab: lsGet("tab", "hoy"),
   meals: [], daily: null, metric: null, draft: null, routine: lsGet("routine", "A"),
@@ -90,7 +90,7 @@ async function start() {
     let p = await q(sb.from("profiles").select("*").eq("id", S.user.id).maybeSingle());
     if (!p) p = await q(sb.from("profiles").upsert({ id: S.user.id }).select().single());
     S.profile = { ...GOAL_DEFAULT, ...p };
-    S.profile.goal_purine_mg = S.profile.diet_plan === "B" ? 250 : 150;
+    S.profile.goal_purine_mg = 400; // guia japonesa de gota: maximo 400 mg de purinas al dia
   } catch (e) { toast("Perfil: " + e.message, "err"); }
   loadMedia(); loadLastSets();
   go(S.tab);
@@ -216,13 +216,13 @@ function goalsList() {
   const kr = g.goal_kcal > 0 ? t.kcal / g.goal_kcal : 0;
   const kc = has ? (kr >= 0.75 && kr <= 1 ? 2 : (kr > 1 && kr <= 1.1) || (kr >= 0.65 && kr < 0.75) ? 1 : 0) : 0;
   const di = deficitInfo(), nn = ["screens", "bed", "read"].filter((k) => h[k]).length;
-  const pu = has ? (t.pur <= g.goal_purine_mg ? 2 : t.pur <= g.goal_purine_mg * 1.15 ? 1 : 0) : 0;
+  const pu = has ? (t.pur <= g.goal_purine_mg * 0.75 ? 2 : t.pur <= g.goal_purine_mg ? 1 : 0) : 0;
   const na = has ? (t.na <= g.goal_sodium_mg ? 2 : t.na <= g.goal_sodium_mg * 1.15 ? 1 : 0) : 0;
   return [
     ["Calorías", kc, has ? pc(t.kcal, g.goal_kcal) + " %" : "sin datos"],
     ["Proteína", lv(t.p, g.goal_protein * 0.95, 0.7), pc(t.p, g.goal_protein) + " %"],
     ["Sodio", na, has ? pc(t.na, g.goal_sodium_mg) + " %" : "sin datos"],
-    ["Purinas", pu, has ? Math.round(t.pur) + " / " + g.goal_purine_mg + " mg" : "sin datos"],
+    ["Purinas", pu, has ? Math.round(t.pur) + " / " + g.goal_purine_mg + " mg (máx)" : "sin datos"],
     ["Azúcar total", has ? sugLevel(t.su, g) : 0, has ? r1(t.su) + " / " + sugarLims(g).ideal + "-" + sugarLims(g).max + " g" : "sin datos"],
     ["Fructosa", has ? fruLevel(t.fru, g) : 0, has ? r1(t.fru) + " / " + g.goal_fructose_g + " g" : "sin datos"],
     ["Déficit hoy", di ? (di.closed ? defLevel(di.hoy) : 1) : 1, di ? (di.closed ? "" : "en curso · ") + Math.round(di.hoy) + " kcal" : "sin datos"],
@@ -518,7 +518,7 @@ async function viewComida() {
   $("#man-ok").onclick = addManual;
   bindLabel();
   $("#m-txt").onclick = () => { const t = $("#m-text").value.trim(); if (t) runMeal({ note: t }); else toast("Escribe qué comiste."); };
-  $("#menu-plan").onchange = async (e) => { S.profile.diet_plan = e.target.value; S.profile.goal_purine_mg = e.target.value === "B" ? 250 : 150; try { await q(sb.from("profiles").update({ diet_plan: e.target.value }).eq("id", S.user.id)); } catch (err) { toast(err.message, "err"); } renderMenu(); refreshCounter(); };
+  $("#menu-plan").onchange = async (e) => { S.profile.diet_plan = e.target.value; S.profile.goal_purine_mg = 400; try { await q(sb.from("profiles").update({ diet_plan: e.target.value }).eq("id", S.user.id)); } catch (err) { toast(err.message, "err"); } renderMenu(); refreshCounter(); };
   $("#menu-day").onchange = () => { $("#menu-title").textContent = DIAS[+$("#menu-day").value]; renderMenu(); };
 }
 for (const id of ["#file-meal", "#file-meal-gal"]) {
@@ -556,7 +556,7 @@ function purPanel() {
   const d = S.draft, box = $("#pur-panel"); if (!d || !box) return;
   const g = S.profile, t = totals(), m = d.mult || 1;
   const rows = [
-    ["Purinas", "mg", t.pur, (+d.purine_mg || PUR_LEVEL[d.purine_level] || 0) * m, g.goal_purine_mg, "purine_mg", g.goal_purine_mg * 1.15, g.goal_purine_mg],
+    ["Purinas", "mg", t.pur, (+d.purine_mg || PUR_LEVEL[d.purine_level] || 0) * m, g.goal_purine_mg * 0.75, "purine_mg", g.goal_purine_mg, g.goal_purine_mg],
     ["Azúcar total", "g", t.su, (+d.sugar_g || 0) * m, sugarLims(g).ideal, "sugar_g", sugarLims(g).max, sugarLims(g).max],
     ["Fructosa", "g", t.fru, (+d.fructose_g || 0) * m, g.goal_fructose_g, "fructose_g", fruAmber(g), fruAmber(g)],
     ["Sodio", "mg", t.na, (+d.sodium_mg || 0) * m, g.goal_sodium_mg, "sodium_mg", g.goal_sodium_mg * 1.15, g.goal_sodium_mg],
