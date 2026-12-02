@@ -517,5 +517,17 @@ export const MENU_MACROS = {
     "fr": 1,
     "su": 11.6,
     "k": 770
+  },
+  "Burrata entera (120 g escurrida) con 150 g de tomate + 2 tostadas integrales + 3 huevos duros": {
+    "kcal": 812,
+    "p": 41.5,
+    "c": 36.7,
+    "f": 50.8,
+    "na": 778,
+    "pur": "low",
+    "pm": 21,
+    "fr": 2,
+    "su": 8.7,
+    "k": 753
   }
 };
